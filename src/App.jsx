@@ -1,7 +1,10 @@
 import { useState } from "react";
 import "./App.css";
 
+const THEMES = ["Trip", "Hostel Mess", "Flat Rent", "Party"];
+
 function App() {
+  const [theme, setTheme] = useState("Trip");
   const [people, setPeople] = useState(["Aman", "Riya", "Karan"]);
   const [personName, setPersonName] = useState("");
 
@@ -19,34 +22,39 @@ function App() {
     const trimmed = personName.trim();
     if (!trimmed) return;
     if (people.length >= 6) {
-      alert("Maximum 6 friends allowed in a group!");
+      alert("Maximum 6 friends allowed in a group.");
       return;
     }
     if (people.includes(trimmed)) {
-      alert("This friend is already in the group!");
+      alert("This friend is already in the group.");
       return;
     }
-    setPeople([...people, trimmed]);
+    const nextPeople = [...people, trimmed];
+    setPeople(nextPeople);
     setPersonName("");
-    if (!paidBy) setPaidBy(trimmed);
+    if (!nextPeople.includes(paidBy)) {
+      setPaidBy(trimmed);
+    }
   };
 
   const handleRemovePerson = (name) => {
     if (people.length <= 2) {
-      alert("Keep at least 2 friends in the group!");
+      alert("Keep at least 2 friends in the group.");
       return;
     }
-    const updatedPeople = people.filter((p) => p !== name);
-    setPeople(updatedPeople);
-    setExpenses(expenses.filter((exp) => exp.paidBy !== name));
-    if (paidBy === name) setPaidBy(updatedPeople[0]);
+    const nextPeople = people.filter((p) => p !== name);
+    setPeople(nextPeople);
+    setExpenses((prev) => prev.filter((exp) => exp.paidBy !== name));
+    if (paidBy === name) {
+      setPaidBy(nextPeople[0]);
+    }
   };
 
   const handleAddExpense = (e) => {
     e.preventDefault();
     const numAmount = parseFloat(amount);
-    if (!description.trim() || isNaN(numAmount) || numAmount <= 0 || !paidBy) {
-      alert("Please fill in description, valid amount, and who paid.");
+    if (!description.trim() || Number.isNaN(numAmount) || numAmount <= 0 || !paidBy) {
+      alert("Please enter description, valid amount, and who paid.");
       return;
     }
     const newExpense = {
@@ -55,13 +63,18 @@ function App() {
       amount: numAmount,
       paidBy,
     };
-    setExpenses([newExpense, ...expenses]);
+    setExpenses((prev) => [newExpense, ...prev]);
     setDescription("");
     setAmount("");
   };
 
   const handleDeleteExpense = (id) => {
-    setExpenses(expenses.filter((exp) => exp.id !== id));
+    setExpenses((prev) => prev.filter((exp) => exp.id !== id));
+  };
+
+  const formatNum = (val) => {
+    const rounded = Math.round(val * 100) / 100;
+    return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
   };
 
   const totalSpent = expenses.reduce((sum, exp) => sum + exp.amount, 0);
@@ -71,18 +84,30 @@ function App() {
     const paid = expenses
       .filter((exp) => exp.paidBy === person)
       .reduce((sum, exp) => sum + exp.amount, 0);
-    const balance = paid - equalShare;
+    const balance = Math.round((paid - equalShare) * 100) / 100;
     return { person, paid, balance };
   });
 
   return (
     <div className="app-container">
       <header className="header">
+        <div className="theme-pills" role="group" aria-label="Theme">
+          {THEMES.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={`theme-pill ${theme === item ? "active" : ""}`}
+              onClick={() => setTheme(item)}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
         <h1>
           Split<span>Easy</span>
         </h1>
         <p className="subtitle">
-          Add shared expenses & instantly see who owes whom
+          {theme} expense tracker — add shared expenses &amp; see who owes whom
         </p>
       </header>
 
@@ -122,8 +147,9 @@ function App() {
           <h2>2. Add Expense</h2>
           <form onSubmit={handleAddExpense} className="stack-form">
             <div className="form-group">
-              <label>Description</label>
+              <label htmlFor="desc">Description</label>
               <input
+                id="desc"
                 type="text"
                 placeholder="e.g., Dinner, Snacks, Taxi"
                 value={description}
@@ -133,8 +159,9 @@ function App() {
 
             <div className="form-row">
               <div className="form-group">
-                <label>Amount (₹ / ৳)</label>
+                <label htmlFor="amt">Amount</label>
                 <input
+                  id="amt"
                   type="number"
                   step="any"
                   min="0"
@@ -145,8 +172,9 @@ function App() {
               </div>
 
               <div className="form-group">
-                <label>Paid By</label>
+                <label htmlFor="paidBy">Paid By</label>
                 <select
+                  id="paidBy"
                   value={paidBy}
                   onChange={(e) => setPaidBy(e.target.value)}
                 >
@@ -165,20 +193,16 @@ function App() {
           </form>
         </section>
 
-        <section className="card totals-card">
+        <section className="card">
           <h2>3. Summary</h2>
           <div className="stats-grid">
             <div className="stat-box">
               <span className="stat-label">Total Spent</span>
-              <span className="stat-value">
-                {totalSpent.toFixed(2).replace(/\.00$/, "")}
-              </span>
+              <span className="stat-value">{formatNum(totalSpent)}</span>
             </div>
             <div className="stat-box">
               <span className="stat-label">Share Per Person</span>
-              <span className="stat-value gold-text">
-                {equalShare.toFixed(2).replace(/\.00$/, "")}
-              </span>
+              <span className="stat-value gold-text">{formatNum(equalShare)}</span>
             </div>
           </div>
         </section>
@@ -187,26 +211,21 @@ function App() {
           <h2>4. Balance View</h2>
           <div className="balance-list">
             {balances.map(({ person, paid, balance }) => {
-              const rounded = Math.round(balance * 100) / 100;
-              const isOwed = rounded > 0;
-              const isOwing = rounded < 0;
+              const isOwed = balance > 0;
+              const isOwing = balance < 0;
               return (
                 <div key={person} className="balance-item">
                   <div>
                     <strong>{person}</strong>
-                    <p className="paid-info">
-                      Paid: {paid.toFixed(2).replace(/\.00$/, "")}
-                    </p>
+                    <p className="paid-info">Paid: {formatNum(paid)}</p>
                   </div>
                   <div
                     className={`balance-badge ${
                       isOwed ? "owed" : isOwing ? "owes" : "settled"
                     }`}
                   >
-                    {isOwed &&
-                      `Is owed ${rounded.toFixed(2).replace(/\.00$/, "")}`}
-                    {isOwing &&
-                      `Owes ${Math.abs(rounded).toFixed(2).replace(/\.00$/, "")}`}
+                    {isOwed && `Is owed ${formatNum(balance)}`}
+                    {isOwing && `Owes ${formatNum(Math.abs(balance))}`}
                     {!isOwed && !isOwing && "Settled up"}
                   </div>
                 </div>
@@ -228,10 +247,9 @@ function App() {
                     <p className="paid-info">Paid by {exp.paidBy}</p>
                   </div>
                   <div className="expense-right">
-                    <span className="expense-amount">
-                      {exp.amount.toFixed(2).replace(/\.00$/, "")}
-                    </span>
+                    <span className="expense-amount">{formatNum(exp.amount)}</span>
                     <button
+                      type="button"
                       onClick={() => handleDeleteExpense(exp.id)}
                       className="btn-delete"
                     >
